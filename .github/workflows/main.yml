@@ -1,0 +1,52 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Kodni yuklab olish
+      uses: actions/checkout@v4
+
+    - name: Node.js o'rnatish
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+
+    - name: Kutubxonalarni o'rnatish
+      run: |
+        if [ -f package-lock.json ]; then
+          npm ci
+        else
+          npm install
+        fi
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: build-and-test
+    if: github.ref == 'refs/heads/main'
+
+    steps:
+    - name: Kodni yuklab olish
+      uses: actions/checkout@v4
+
+    - name: Serverga SSH orqali ulanish va fayllarni yangilash
+      uses: appleboy/ssh-action@v1.0.3
+      with:
+        host: ${{ secrets.SERVER_IP }}
+        username: ${{ secrets.SSH_USER }}
+        password: ${{ secrets.SSH_PASSWORD }}
+        script: |
+          mkdir -p /home/diyor/cicd
+          cd /home/diyor/cicd
+          if [ ! -d ".git" ]; then
+            git clone https://github.com/${{ github.repository }}.git .
+          else
+            git pull origin main
+          fi
+          npm install --omit=dev
+          echo "Loyiha muvaffaqiyatli yangilandi!"
